@@ -251,13 +251,20 @@ const updateCartItem = (productId, qty) => {
   renderCart();
 };
 
+const safeCatalogImage = (value) => {
+  const src = String(value || "").trim();
+  if (/^assets\/[a-zA-Z0-9_./%-]+$/.test(src) && !src.split("/").includes("..")) return src;
+  try { const url = new URL(src); if (url.protocol === "https:" && !url.username && !url.password) return url.href; } catch {}
+  return "assets/icon-06.svg";
+};
+
 const renderFilters = () => {
   if (!selectors.filterWrap) return;
   const categories = ["Todos", ...new Set(store.products.map((product) => product.category).filter(Boolean))];
   selectors.filterWrap.innerHTML = categories
     .map((category) => {
       const active = category === store.activeCategory ? " active" : "";
-      return `<button class="filter-chip${active}" type="button" data-filter="${category}">${category}</button>`;
+      return `<button class="filter-chip${active}" type="button" data-filter="${escapeCart(category)}">${escapeCart(category)}</button>`;
     })
     .join("");
 };
@@ -271,7 +278,7 @@ const getFilteredProducts = () => {
   }
   if (term) {
     products = products.filter((product) => {
-      const text = `${product.title} ${product.category} ${product.description}`.toLowerCase();
+      const text = `${escapeCart(product.title)} ${product.category} ${product.description}`.toLowerCase();
       return text.includes(term);
     });
   }
@@ -298,24 +305,24 @@ const renderProducts = () => {
       const hoverImage = gallery.find((image) => image !== product.image) || "";
       return `
         <article class="product-card${soldOut ? " is-sold-out" : ""}">
-          <a class="product-media" href="producto.html?id=${encodeURIComponent(product.id)}" aria-label="Ver producto ${product.title}">
-            <img class="product-image-main" src="${product.image}" alt="${product.title}" />
-            ${hoverImage ? `<img class="product-image-hover" src="${hoverImage}" alt="" aria-hidden="true" loading="lazy" />` : ""}
+          <a class="product-media" href="producto.html?id=${encodeURIComponent(product.id)}" aria-label="Ver producto ${escapeCart(product.title)}">
+            <img class="product-image-main" src="${escapeCart(safeCatalogImage(product.image))}" alt="${escapeCart(product.title)}" />
+            ${hoverImage ? `<img class="product-image-hover" src="${escapeCart(safeCatalogImage(hoverImage))}" alt="" aria-hidden="true" loading="lazy" />` : ""}
             ${soldOut ? '<span class="product-badge product-badge-sold-out">Agotado</span>' : ""}
             ${discountPercent ? `<span class="product-badge product-badge-discount">Ahorre ${discountPercent}%</span>` : ""}
           </a>
           <div class="product-info">
-            <a class="product-info-link" href="producto.html?id=${encodeURIComponent(product.id)}" aria-label="Ver detalle de ${product.title}">
+            <a class="product-info-link" href="producto.html?id=${encodeURIComponent(product.id)}" aria-label="Ver detalle de ${escapeCart(product.title)}">
               <div class="product-heading-row">
-                <h3>${product.title}</h3>
-                <span>${variant}</span>
+                <h3>${escapeCart(product.title)}</h3>
+                <span>${escapeCart(variant)}</span>
               </div>
               <div class="product-price">
                 <strong>${formatMoney(product.price)}</strong>
                 ${compare}
               </div>
             </a>
-            <button class="product-add-button" type="button" data-add="${product.id}">
+            <button class="product-add-button" type="button" data-add="${escapeCart(product.id)}">
               <img src="assets/llaveros-cart.svg" alt="" />
               <span>Agregar al carrito</span>
             </button>

@@ -30,10 +30,25 @@
   const money = value => new Intl.NumberFormat("es-CO", {
     style: "currency", currency: "COP", maximumFractionDigits: 0
   }).format(value);
-  let products = window.KORA_PRODUCTS || [];\n  const catalogUrl = window.koraEndpoint?.("catalog", "");\n  if (catalogUrl) {\n    try {\n      const response = await fetch(catalogUrl, { cache: "no-store" });\n      const payload = response.ok ? await response.json() : null;\n      if (Array.isArray(payload?.products)) products = payload.products;\n    } catch {}\n  }
+  let products = window.KORA_PRODUCTS || [];
+  const catalogUrl = window.koraEndpoint?.("catalog", "");
+  if (catalogUrl) {
+    try {
+      const response = await fetch(catalogUrl, { cache: "no-store" });
+      const payload = response.ok ? await response.json() : null;
+      if (Array.isArray(payload?.products)) products = payload.products;
+    } catch {}
+  }
   const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[char]);
+
+  const safeImage = value => {
+    const src = String(value || "").trim();
+    if (/^assets\/[a-zA-Z0-9_./%-]+$/.test(src) && !src.split("/").includes("..")) return src;
+    try { const url = new URL(src); if (url.protocol === "https:" && !url.username && !url.password) return url.href; } catch {}
+    return "assets/icon-06.svg";
+  };
 
   track.innerHTML = productIds.map(id => {
     const product = products.find(item => item.id === id);
@@ -45,8 +60,8 @@
     return `<article class="best-card" data-product-id="${escape(id)}" style="--variant-filter:none">
       <div class="best-card-media">
         <a class="best-card-link" href="producto.html?id=${encodeURIComponent(id)}" aria-label="Ver ${escape(product.title)}">
-          <img class="best-card-primary" src="${front}" alt="${escape(product.title)}" loading="lazy" width="329" height="362">
-          ${back ? `<img class="best-card-secondary" src="${escape(back)}" alt="" loading="lazy" width="329" height="362" aria-hidden="true">` : ""}
+          <img class="best-card-primary" src="${escape(safeImage(front))}" alt="${escape(product.title)}" loading="lazy" width="329" height="362">
+          ${back ? `<img class="best-card-secondary" src="${escape(safeImage(back))}" alt="" loading="lazy" width="329" height="362" aria-hidden="true">` : ""}
         </a>
         <button class="best-card-quick" type="button" data-quick-buy="${escape(id)}" aria-label="Compra rápida: ${escape(product.title)}">COMPRA RÁPIDA</button>
       </div>
