@@ -23,7 +23,7 @@ export type StoreProduct = {
   availableColors: ProductColor[];
   soldCount: number;
   priceTiers?: Array<{quantity:number;price:number}>;
-  customization?: {type:string;lotQuantities?:number[]};
+  customization?: {type?:string;lotQuantities?:number[];orderLimit?:number;deliveryBusinessDays?:[number,number]};
 };
 
 export type ProductColor = { name: string; hex: string; image?: string };

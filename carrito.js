@@ -49,13 +49,15 @@
       titleLink.href = href;
       heading.append(titleLink);
       details.append(heading, node("p", "", product.category || ""));
+      const delivery = window.KoraCart?.deliveryLabel(product);
+      if (delivery) details.append(node("p", "", delivery));
       if (item.customNames?.length) details.append(node("p", "", "Nombres: " + item.customNames.join(", ")));
       if (item.lotLogo) details.append(node('p','','Logo del lote: '+item.lotLogo.name));
       const controls = node("div", "cart-page-controls");
       const stepper = node("div", "cart-page-stepper");
       const personalized = Boolean(item.customNames?.length);
       const current = Number(item.qty || 1);
-      const max = Number(product.maxQuantity || product.stock || Infinity);
+      const max = Number(product.maxQuantity || window.KoraCart?.madeToOrderLimit(product) || product.stock || Infinity);
       const minus = node("button", "", "−");
       minus.type = "button";
       minus.dataset.cartPageDec = String(item.id);

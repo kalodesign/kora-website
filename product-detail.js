@@ -36,7 +36,7 @@
   const usesNames = item => item?.customization?.type === "names"
     || (!item?.customization?.type && Array.isArray(item?.nameOptions) && item.nameOptions.length > 0);
   const maxForProduct = item => Math.min(
-    Number(item.stock) || 0,
+    window.KoraCart?.orderQuantityLimit(item) ?? (Number(item.stock) || 0),
     Number(item.maxQuantity) || Infinity,
     usesNames(item) ? 12 : Infinity
   );
@@ -49,7 +49,12 @@
   };
   const setupLotQuantities = () => {
     const sizes = window.KoraCart?.fixedLotSizes(product);
-    if (!sizes && product.customization?.type !== 'logo') return;
+    if (!sizes && product.customization?.type !== 'logo') {
+      if (window.KoraCart?.madeToOrderLimit(product)) {
+        el.quantity.replaceChildren(...Array.from({length: maxForProduct(product)}, (_, i) => new Option(String(i + 1), String(i + 1))));
+      }
+      return;
+    }
     el.quantity.replaceChildren(...(sizes ?? [1,12,20,100])
       .map(qty => new Option(sizes ? `${qty} unidades` : String(qty), String(qty))));
   };
@@ -122,7 +127,9 @@
       return;
     }
     const stock=Number(product.stock||0), maxQty=maxForProduct(product), label=stock<=0?"Agotado":stock<=5?`¡Últimas ${stock} unidades!`:stock<=15?`Solo ${stock} disponibles`:"Disponible";
-    el.stock.textContent=label; el.stock.className="product-stock-status "+(stock<=0?"is-out":stock<=5?"is-low":"is-ready");
+    const delivery = window.KoraCart?.deliveryLabel(product);
+    el.stock.textContent = delivery || label;
+    el.stock.className = "product-stock-status " + (delivery ? "is-ready" : stock<=0 ? "is-out" : stock<=5 ? "is-low" : "is-ready");
     [...el.quantity.options].forEach(o=>{o.disabled=Number(o.value)>maxQty;});
     const firstAvailable = [...el.quantity.options].find(option=>!option.disabled);
     if (el.quantity.selectedOptions[0]?.disabled && firstAvailable) {
@@ -161,7 +168,12 @@
     el.description.textContent=product.description||"Una pieza creada para acompañarte.";
     el.materials.textContent=product.material||"Materiales seleccionados y acabados cuidados para cada pieza.";
     if(el.breadcrumb){el.breadcrumb.textContent="Tienda"; el.breadcrumb.href="hazlotumismo.html";} el.breadcrumbTitle.textContent=product.title;
-    el.specs.innerHTML=`<div><dt>Medida</dt><dd>${esc(product.size||"No aplica")}</dd></div><div><dt>Disponibilidad</dt><dd>${isInquiry(product) ? "Por confirmar" : `${Number(product.stock||0)} unidades`}</dd></div><div><dt>Tipo</dt><dd>${esc(product.category||"Producto")}</dd></div>`;
+    const delivery = window.KoraCart?.deliveryLabel(product);
+    const supply = delivery
+      ? "<div><dt>Fabricación</dt><dd>Bajo pedido</dd></div>"
+      : `<div><dt>Disponibilidad</dt><dd>${isInquiry(product) ? "Por confirmar" : `${Number(product.stock||0)} unidades`}</dd></div>`;
+    el.specs.innerHTML=`<div><dt>Medida</dt><dd>${esc(product.size||"No aplica")}</dd></div>${supply}<div><dt>Tipo</dt><dd>${esc(product.category||"Producto")}</dd></div>`;
+    if (delivery) $("#product-detail-shipping").textContent = delivery + " a partir de la confirmación de tu pedido.";
     setGallery(product.images); setupNameQuantities(); setupLotQuantities(); if (!setupInquiry()) setupLotLogo(); updatePriceAndStock(); renderComponents(); remember(); renderRelated();
   };
   const ensureNameModal=()=>{

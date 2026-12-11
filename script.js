@@ -197,6 +197,17 @@ const getProduct = (id) => {
 
 // Si el producto define lotes, ninguna cantidad intermedia debe llegar al carrito.
 const isInquiryOnly = product => Array.isArray(product?.tags) && product.tags.includes("solo-consulta");
+const madeToOrderLimit = (product) => {
+  const limit = product?.customization?.orderLimit;
+  return product?.tags?.includes("bajo-pedido") && Number.isSafeInteger(limit) && limit > 0 ? limit : null;
+};
+const orderQuantityLimit = (product) => madeToOrderLimit(product) ?? Number(product?.stock ?? 0);
+const deliveryLabel = (product) => {
+  const days = product?.customization?.deliveryBusinessDays;
+  if (!madeToOrderLimit(product) || !Array.isArray(days) || days.length !== 2 ||
+      !days.every(day => Number.isSafeInteger(day) && day > 0) || days[0] > days[1]) return "";
+  return `Entrega en ${days[0]} a ${days[1]} días hábiles`;
+};
 const fixedLotSizes = (product) => {
   const options = product?.customization?.lotQuantities;
   return Array.isArray(options)
@@ -205,7 +216,7 @@ const fixedLotSizes = (product) => {
 };
 const availableLotSizes = (product) => {
   const sizes = fixedLotSizes(product);
-  const limit = Math.min(Number(product?.maxQuantity ?? Infinity), Number(product?.stock ?? Infinity));
+  const limit = Math.min(Number(product?.maxQuantity ?? Infinity), orderQuantityLimit(product));
   return sizes?.filter(qty => qty <= limit) ?? null;
 };
 
@@ -216,6 +227,7 @@ const addToCart = (productId, qty = 1, fallbackProduct = null, customNames = [],
   if(product.customization?.type==='logo'&&!lotLogo){location.href='producto.html?id='+encodeURIComponent(productId);return;}
   const lotSizes = availableLotSizes(product);
   const nextQty = lotSizes ? Number(qty) : Math.max(1, Number(qty) || 1);
+  if (madeToOrderLimit(product) && (!Number.isSafeInteger(nextQty) || nextQty > orderQuantityLimit(product))) return false;
   if (lotSizes && !lotSizes.includes(nextQty)) {
     if (!fallbackProduct) location.href = 'producto.html?id=' + encodeURIComponent(productId);
     return false;
@@ -229,7 +241,7 @@ const addToCart = (productId, qty = 1, fallbackProduct = null, customNames = [],
       renderCart();
       return true;
     }
-    const max = Number(product.maxQuantity || product.stock || Infinity);
+    const max = Number(product.maxQuantity || madeToOrderLimit(product) || product.stock || Infinity);
     const addedQty = Math.min(nextQty, Math.max(0, max - Number(existing.qty)));
     if (!addedQty) return;
     existing.qty += addedQty;
@@ -254,6 +266,7 @@ const addToCart = (productId, qty = 1, fallbackProduct = null, customNames = [],
         compareAt: product.compareAt,
         maxQuantity: product.maxQuantity || null,
         stock: product.stock,
+        tags: Array.isArray(product.tags) ? product.tags : [],
         customization: product.customization || null
       }
     });
@@ -276,7 +289,7 @@ const updateCartItem = (productId, qty) => {
   const product = getProduct(productId);
   const sizes = availableLotSizes(product);
   if (sizes && !sizes.includes(Number(qty))) return;
-  item.qty = sizes ? Number(qty) : Math.max(1, Math.min(Number(qty), Number(product?.maxQuantity || product?.stock || Infinity)));
+  item.qty = sizes ? Number(qty) : Math.max(1, Math.min(Number(qty), Number(product?.maxQuantity || madeToOrderLimit(product) || product?.stock || Infinity)));
   saveCart();
   renderCart();
 };
@@ -332,7 +345,8 @@ const renderProducts = () => {
         ? Math.round((1 - Number(product.price) / Number(product.compareAt)) * 100) : 0;
       const inquiry = isInquiryOnly(product);
       const lotSizes = availableLotSizes(product);
-      const soldOut = !inquiry && (lotSizes ? lotSizes.length === 0 : Number(product.stock) <= 0);
+      const soldOut = !inquiry && (lotSizes ? lotSizes.length === 0 : orderQuantityLimit(product) <= 0);
+      const delivery = soldOut ? "" : deliveryLabel(product);
       const gallery = [...new Set((Array.isArray(product.images) ? product.images : []).filter(Boolean))];
       const hoverImage = gallery.find((image) => image !== product.image) || "";
       return `
@@ -353,6 +367,7 @@ const renderProducts = () => {
                 <strong>${formatMoney(product.price)}${lotSizes ? " / unidad" : ""}</strong>
                 ${compare}
               </div>
+              ${delivery ? `<small>${escapeCart(delivery)}</small>` : ""}
             </a>
             <button class="product-add-button" type="button" data-add="${escapeCart(product.id)}" ${inquiry ? "data-inquiry" : ""}>
               <img src="assets/llaveros-cart.svg" alt="" />
@@ -449,6 +464,9 @@ window.KoraCart = {
   fixedLotSizes,
   availableLotSizes,
   isInquiryOnly,
+  madeToOrderLimit,
+  orderQuantityLimit,
+  deliveryLabel,
   snapshot: () => store.cart.map((item) => ({ ...item, product: getProduct(item.id) || item.product }))
 };
 
@@ -469,7 +487,8 @@ const renderCart = () => {
       const image = src.startsWith("assets/") || src.startsWith("https://") ? src : "assets/icon-06.svg";
       const customized = Boolean(item.customNames?.length);
       const lotSizes = availableLotSizes(product);
-      const max = Number(product.maxQuantity || product.stock || Infinity);
+      const max = Number(product.maxQuantity || madeToOrderLimit(product) || product.stock || Infinity);
+      const delivery = deliveryLabel(product);
       return `
         <article class="cart-item">
           <a class="ds-cart__media" href="${escapeCart(href)}" aria-label="Ver ${escapeCart(product.title)}">
@@ -478,6 +497,7 @@ const renderCart = () => {
           <div class="ds-cart__details">
             <h3><a href="${escapeCart(href)}">${escapeCart(product.title)}</a></h3>
             <p>${formatMoney(product.price)} · ${escapeCart(product.size || product.category || "")}</p>
+            ${delivery ? `<p>${escapeCart(delivery)}</p>` : ""}
             ${customized ? `<p class="cart-item-customization">Nombres: ${escapeCart(item.customNames.join(", "))}</p>` : ""}
             ${item.lotLogo ? `<p>Logo del lote: ${escapeCart(item.lotLogo.name)}</p>` : ''}
             <div class="cart-item-controls">

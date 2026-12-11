@@ -29,7 +29,8 @@
   };
   const detailUrl = id => "producto.html?id=" + encodeURIComponent(id);
   const forInquiry = product => Array.isArray(product.tags) && product.tags.includes("solo-consulta");
-  const needsDetail = product => forInquiry(product) || product.customization?.type
+  const promoted = product => forInquiry(product) || product.tags?.includes("destacado-tienda");
+  const needsDetail = product => forInquiry(product) || window.KoraCart?.madeToOrderLimit(product) || product.customization?.type
     || product.productType === "a_medida"
     || product.nameOptions?.length
     || product.availableColors?.length
@@ -52,10 +53,10 @@
 
   const featured = products
     .filter(product => typeof product?.id === "string" && product.id
-      && product.title && product.isActive !== false && (forInquiry(product) || Number(product.stock) > 0))
-    .sort((a, b) => Number(forInquiry(b)) - Number(forInquiry(a)) || (Number(b.soldCount) || 0) - (Number(a.soldCount) || 0))
+      && product.title && product.isActive !== false && (forInquiry(product) || (window.KoraCart?.orderQuantityLimit(product) ?? Number(product.stock)) > 0))
+    .sort((a, b) => Number(promoted(b)) - Number(promoted(a)) || (Number(b.soldCount) || 0) - (Number(a.soldCount) || 0))
     .slice(0, 10);
-  const hasSales = !featured.some(forInquiry) && featured.some(product => Number(product.soldCount) > 0);
+  const hasSales = !featured.some(promoted) && featured.some(product => Number(product.soldCount) > 0);
 
   if (heading && hasSales) {
     heading.textContent = "Los más vendidos";

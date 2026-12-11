@@ -10,7 +10,7 @@ import {
 } from "../_shared/http.ts";
 import { emailLayout, escapeHtml, formatCop, sendKoraEmail } from "../_shared/email.ts";
 import { getCatalogProducts } from "../_shared/catalog.ts";
-import { validateFixedLot } from "../_shared/lot-quantity.ts";
+import { madeToOrderLimit, validateFixedLot } from "../_shared/lot-quantity.ts";
 
 type CatalogProduct = {
   id: string;
@@ -19,7 +19,7 @@ type CatalogProduct = {
   stock?: number;
   tags?: string[];
   priceTiers?: Array<{quantity:number;price:number}>;
-  customization?: {type:string;lotQuantities?:number[]};
+  customization?: {type?:string;lotQuantities?:number[];orderLimit?:number};
 };
 
 const cleanText = (value: unknown, maxLength: number) => String(value || "").trim().slice(0, maxLength);
@@ -29,7 +29,8 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return jsonResponse(request, { error: "Metodo no permitido" }, 405);
   if (!isAllowedBrowserOrigin(request)) return jsonResponse(request, { error: "Origen no permitido" }, 403);
   const limited = enforceRateLimit(request, "checkout-wompi", 6);
-  const oversized = enforceBodyLimit(request, 1024 * 1024);
+  // Up to three 500 KB images plus their base64 overhead and order fields.
+  const oversized = enforceBodyLimit(request, 2 * 1024 * 1024);
   if (limited) return limited;
   if (oversized) return oversized;
 
@@ -56,7 +57,11 @@ Deno.serve(async (request) => {
       if (product?.tags?.includes("solo-consulta")) {
         return jsonResponse(request, { error: "Consulta disponibilidad con Kora para solicitar este producto." }, 400);
       }
-      if (product && !validateFixedLot(product.customization?.lotQuantities, item?.qty, product.stock)) {
+      const orderLimit = madeToOrderLimit(product?.tags, product?.customization?.orderLimit);
+      if (orderLimit && (!Number.isSafeInteger(item?.qty) || item.qty < 1 || item.qty > orderLimit)) {
+        return jsonResponse(request, { error: "Elige una cantidad disponible antes de pagar." }, 400);
+      }
+      if (product && !validateFixedLot(product.customization?.lotQuantities, item?.qty, orderLimit ?? product.stock)) {
         return jsonResponse(request, { error: "Elige una cantidad de lote disponible antes de pagar." }, 400);
       }
     }
@@ -64,8 +69,10 @@ Deno.serve(async (request) => {
     const seen=new Set<string>();
     const items = (await Promise.all(cartItems.map(async (cartItem: { id?: string; qty?: number; customNames?: unknown; lotLogo?: {name:string;data:string} }) => {
       const product = byId.get(cartItem.id ?? "");
-      if (!product || Number(product.price) <= 0 || Number(product.stock ?? 0) <= 0) return null;
-      const qty = Math.max(1, Math.min(Math.floor(Number(cartItem.qty || 1)), Number(product.stock)));
+      if (!product || Number(product.price) <= 0) return null;
+      const limit = madeToOrderLimit(product.tags, product.customization?.orderLimit) ?? Number(product.stock ?? 0);
+      if (limit <= 0) return null;
+      const qty = Math.max(1, Math.min(Math.floor(Number(cartItem.qty || 1)), limit));
       if(seen.has(product.id)) throw new Error('Producto duplicado');
       seen.add(product.id);
       const tier=[...(product.priceTiers||[])].sort((a,b)=>b.quantity-a.quantity).find(t=>qty>=t.quantity);

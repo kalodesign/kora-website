@@ -67,6 +67,8 @@
       link.append(heading, price);
       const cta = element("a", "product-add-button", product.tags?.includes("solo-consulta") ? "Consultar disponibilidad" : "Ver producto");
       if (product.tags?.includes("solo-consulta")) cta.dataset.inquiry = "";
+      const delivery = window.KoraCart?.deliveryLabel(product);
+      if (delivery) link.append(element("small", "", delivery));
       cta.href = href;
       info.append(link, cta);
       card.append(media, info);
