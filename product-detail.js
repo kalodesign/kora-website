@@ -29,11 +29,14 @@
     const options = valid.length ? [...new Set(valid)].sort((a,b)=>a-b) : [1,12];
     el.quantity.replaceChildren(...options.map(qty => new Option(String(qty), String(qty))));
   };
-  const setupLotLogo = () => {
-    if(product.customization?.type !== 'logo') return;
+  const setupLotQuantities = () => {
     const sizes = window.KoraCart?.fixedLotSizes(product);
+    if (!sizes && product.customization?.type !== 'logo') return;
     el.quantity.replaceChildren(...(sizes ?? [1,12,20,100])
       .map(qty => new Option(sizes ? `${qty} unidades` : String(qty), String(qty))));
+  };
+  const setupLotLogo = () => {
+    if(product.customization?.type !== 'logo') return;
     const section=document.createElement('section');
     section.innerHTML='<h3>Personaliza tu lote</h3><p>Un solo logo para todas las unidades del lote. PNG, JPG o WebP, máximo 500 KB.</p><label>Sube tu logo <input type="file" accept="image/png,image/jpeg,image/webp" required></label><p role="status" aria-live="polite"></p>';
     el.add.before(section);
@@ -133,7 +136,7 @@
     el.materials.textContent=product.material||"Materiales seleccionados y acabados cuidados para cada pieza.";
     if(el.breadcrumb){el.breadcrumb.textContent="Tienda"; el.breadcrumb.href="hazlotumismo.html";} el.breadcrumbTitle.textContent=product.title;
     el.specs.innerHTML=`<div><dt>Medida</dt><dd>${esc(product.size||"No aplica")}</dd></div><div><dt>Disponibilidad</dt><dd>${Number(product.stock||0)} unidades</dd></div><div><dt>Tipo</dt><dd>${esc(product.category||"Producto")}</dd></div>`;
-    setGallery(product.images); setupNameQuantities(); setupLotLogo(); updatePriceAndStock(); renderComponents(); remember(); renderRelated();
+    setGallery(product.images); setupNameQuantities(); setupLotQuantities(); setupLotLogo(); updatePriceAndStock(); renderComponents(); remember(); renderRelated();
   };
   const ensureNameModal=()=>{
     if(document.querySelector("#name-customization-modal")) return;
