@@ -57,27 +57,34 @@ body.home-reference .best-sellers-copy h2 {
   align-items: flex-start;
   gap: 8px;
 }
-.best-card-media img {
-  filter: none;
-  transform: none;
-  transition: opacity 200ms ease;
+.best-card-media {
+  overflow: hidden;
+  isolation: isolate;
 }
-.best-card:hover .best-card-primary,
-.best-card:focus-within .best-card-primary {
+.best-card .best-card-media .best-card-primary {
   opacity: 1;
+  filter: none;
 }
-.best-card:hover .best-card-secondary,
-.best-card:focus-within .best-card-secondary {
-  opacity: 0;
+.best-card .best-card-media .best-card-secondary {
+  opacity: 1;
+  clip-path: inset(0 100% 0 0);
+  filter: blur(4px);
   transform: none;
+  pointer-events: none;
 }
 @media (hover: hover) {
-  .best-card:hover .has-secondary .best-card-secondary {
-    opacity: 1;
+  .best-card-media.has-secondary:hover .best-card-secondary {
+    clip-path: inset(0);
+    filter: none;
   }
 }
-.best-card:focus-within .has-secondary .best-card-secondary {
-  opacity: 1;
+.best-card-media.has-secondary .best-card-link:focus-visible .best-card-secondary {
+  clip-path: inset(0);
+  filter: none;
+}
+.best-card-link:focus-visible {
+  outline: 2px solid #0b0b0b;
+  outline-offset: -4px;
 }
 .best-card-info {
   display: grid;
@@ -98,7 +105,9 @@ body.home-reference .best-sellers-copy h2 {
 .best-card-price {
   font-variant-numeric: tabular-nums;
 }
-.best-card .best-card-quick {
+.best-card .best-card-quick,
+.best-card:hover .best-card-quick,
+.best-card:focus-within .best-card-quick {
   position: static;
   display: inline-flex;
   align-items: center;
@@ -113,6 +122,7 @@ body.home-reference .best-sellers-copy h2 {
   box-shadow: none;
   opacity: 1;
   transform: none;
+  transition: none;
   text-align: center;
   text-decoration: none;
   white-space: normal;
