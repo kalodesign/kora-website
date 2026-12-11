@@ -15,6 +15,24 @@
   let products=[], product=null, currentMode="suggestions";
   let pendingNames = [];
   let lotLogo = null;
+  let inquiryLink = null;
+  const isInquiry = item => Array.isArray(item?.tags) && item.tags.includes("solo-consulta");
+  const setupInquiry = () => {
+    if (!isInquiry(product)) return false;
+    el.add.disabled = el.buy.disabled = true;
+    el.add.hidden = el.buy.hidden = true;
+    inquiryLink = document.createElement("a");
+    inquiryLink.className = "ds-btn ds-btn--primary ds-btn--block";
+    inquiryLink.textContent = "Consultar disponibilidad";
+    inquiryLink.target = "_blank";
+    inquiryLink.rel = "noopener noreferrer";
+    el.add.before(inquiryLink);
+    if (!window.KoraCart?.fixedLotSizes(product)) {
+      el.quantity.value = "1";
+      el.quantity.closest("label").hidden = true;
+    }
+    return true;
+  };
   const usesNames = item => item?.customization?.type === "names"
     || (!item?.customization?.type && Array.isArray(item?.nameOptions) && item.nameOptions.length > 0);
   const maxForProduct = item => Math.min(
@@ -91,10 +109,18 @@
     const tier=[...tiers].sort((a,b)=>b.quantity-a.quantity).find(t=>qty>=Number(t.quantity))||null;
     const sizes = window.KoraCart?.fixedLotSizes(product);
     const unitPrice = Number(tier?.price??product.price??0);
-    const hasLots = !sizes || sizes.some(size => size <= maxForProduct(product));
+    const hasLots = !sizes || isInquiry(product) || sizes.some(size => size <= maxForProduct(product));
     el.price.textContent = sizes
       ? (hasLots ? `${money.format(unitPrice * qty)} (${money.format(unitPrice)} / unidad)` : "Sin lotes disponibles")
       : money.format(unitPrice);
+    if (inquiryLink) {
+      const message = "Hola, Kora. Quisiera consultar disponibilidad y plazo de " + product.title
+        + (sizes ? " (" + qty + " unidades)." : ".");
+      inquiryLink.href = "https://wa.me/573137151054?text=" + encodeURIComponent(message);
+      el.stock.textContent = "Consulta disponibilidad y plazo antes de comprar";
+      el.stock.className = "product-stock-status";
+      return;
+    }
     const stock=Number(product.stock||0), maxQty=maxForProduct(product), label=stock<=0?"Agotado":stock<=5?`¡Últimas ${stock} unidades!`:stock<=15?`Solo ${stock} disponibles`:"Disponible";
     el.stock.textContent=label; el.stock.className="product-stock-status "+(stock<=0?"is-out":stock<=5?"is-low":"is-ready");
     [...el.quantity.options].forEach(o=>{o.disabled=Number(o.value)>maxQty;});
@@ -107,7 +133,7 @@
   };
   const addToCart=(goToCheckout,names=[])=>{
     const qty=Number(el.quantity.value||1);
-    if(!product || !Number.isInteger(qty) || qty < 1 || qty > maxForProduct(product)) return;
+    if(!product || isInquiry(product) || !Number.isInteger(qty) || qty < 1 || qty > maxForProduct(product)) return;
     const sizes = window.KoraCart?.fixedLotSizes(product);
     if (sizes && !sizes.includes(qty)) return;
     if(usesNames(product) && (names.length !== qty || names.some(name=>!name.trim()))) return;
@@ -135,8 +161,8 @@
     el.description.textContent=product.description||"Una pieza creada para acompañarte.";
     el.materials.textContent=product.material||"Materiales seleccionados y acabados cuidados para cada pieza.";
     if(el.breadcrumb){el.breadcrumb.textContent="Tienda"; el.breadcrumb.href="hazlotumismo.html";} el.breadcrumbTitle.textContent=product.title;
-    el.specs.innerHTML=`<div><dt>Medida</dt><dd>${esc(product.size||"No aplica")}</dd></div><div><dt>Disponibilidad</dt><dd>${Number(product.stock||0)} unidades</dd></div><div><dt>Tipo</dt><dd>${esc(product.category||"Producto")}</dd></div>`;
-    setGallery(product.images); setupNameQuantities(); setupLotQuantities(); setupLotLogo(); updatePriceAndStock(); renderComponents(); remember(); renderRelated();
+    el.specs.innerHTML=`<div><dt>Medida</dt><dd>${esc(product.size||"No aplica")}</dd></div><div><dt>Disponibilidad</dt><dd>${isInquiry(product) ? "Por confirmar" : `${Number(product.stock||0)} unidades`}</dd></div><div><dt>Tipo</dt><dd>${esc(product.category||"Producto")}</dd></div>`;
+    setGallery(product.images); setupNameQuantities(); setupLotQuantities(); if (!setupInquiry()) setupLotLogo(); updatePriceAndStock(); renderComponents(); remember(); renderRelated();
   };
   const ensureNameModal=()=>{
     if(document.querySelector("#name-customization-modal")) return;

@@ -196,6 +196,7 @@ const getProduct = (id) => {
 };
 
 // Si el producto define lotes, ninguna cantidad intermedia debe llegar al carrito.
+const isInquiryOnly = product => Array.isArray(product?.tags) && product.tags.includes("solo-consulta");
 const fixedLotSizes = (product) => {
   const options = product?.customization?.lotQuantities;
   return Array.isArray(options)
@@ -211,6 +212,7 @@ const availableLotSizes = (product) => {
 const addToCart = (productId, qty = 1, fallbackProduct = null, customNames = [], lotLogo = null) => {
   const product = getProduct(productId) || fallbackProduct;
   if (!product) return;
+  if (isInquiryOnly(product)) return false;
   if(product.customization?.type==='logo'&&!lotLogo){location.href='producto.html?id='+encodeURIComponent(productId);return;}
   const lotSizes = availableLotSizes(product);
   const nextQty = lotSizes ? Number(qty) : Math.max(1, Number(qty) || 1);
@@ -328,8 +330,9 @@ const renderProducts = () => {
       const variant = product.category === "A medida" ? "A medida" : product.size || product.category || "";
       const discountPercent = Number(product.compareAt) > Number(product.price)
         ? Math.round((1 - Number(product.price) / Number(product.compareAt)) * 100) : 0;
+      const inquiry = isInquiryOnly(product);
       const lotSizes = availableLotSizes(product);
-      const soldOut = lotSizes ? lotSizes.length === 0 : Number(product.stock) <= 0;
+      const soldOut = !inquiry && (lotSizes ? lotSizes.length === 0 : Number(product.stock) <= 0);
       const gallery = [...new Set((Array.isArray(product.images) ? product.images : []).filter(Boolean))];
       const hoverImage = gallery.find((image) => image !== product.image) || "";
       return `
@@ -351,9 +354,9 @@ const renderProducts = () => {
                 ${compare}
               </div>
             </a>
-            <button class="product-add-button" type="button" data-add="${escapeCart(product.id)}">
+            <button class="product-add-button" type="button" data-add="${escapeCart(product.id)}" ${inquiry ? "data-inquiry" : ""}>
               <img src="assets/llaveros-cart.svg" alt="" />
-              <span>${lotSizes ? "Ver lotes" : "Agregar al carrito"}</span>
+              <span>${inquiry ? "Consultar disponibilidad" : lotSizes ? "Ver lotes" : "Agregar al carrito"}</span>
             </button>
           </div>
         </article>
@@ -445,6 +448,7 @@ window.KoraCart = {
   setQuantity: updateCartItem,
   fixedLotSizes,
   availableLotSizes,
+  isInquiryOnly,
   snapshot: () => store.cart.map((item) => ({ ...item, product: getProduct(item.id) || item.product }))
 };
 
@@ -572,7 +576,7 @@ selectors.productGrid?.addEventListener("click", (event) => {
   const addButton = event.target.closest("[data-add]");
   if (addButton) {
     const product = getProduct(addButton.dataset.add);
-    if (fixedLotSizes(product)) location.href = "producto.html?id=" + encodeURIComponent(product.id);
+    if (isInquiryOnly(product) || fixedLotSizes(product)) location.href = "producto.html?id=" + encodeURIComponent(product.id);
     else addToCart(addButton.dataset.add);
     return;
   }

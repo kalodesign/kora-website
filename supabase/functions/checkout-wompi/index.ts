@@ -17,6 +17,7 @@ type CatalogProduct = {
   title: string;
   price: number;
   stock?: number;
+  tags?: string[];
   priceTiers?: Array<{quantity:number;price:number}>;
   customization?: {type:string;lotQuantities?:number[]};
 };
@@ -52,6 +53,9 @@ Deno.serve(async (request) => {
     const byId = new Map(products.map(product => [product.id, product]));
     for (const item of cartItems) {
       const product = byId.get(item?.id);
+      if (product?.tags?.includes("solo-consulta")) {
+        return jsonResponse(request, { error: "Consulta disponibilidad con Kora para solicitar este producto." }, 400);
+      }
       if (product && !validateFixedLot(product.customization?.lotQuantities, item?.qty, product.stock)) {
         return jsonResponse(request, { error: "Elige una cantidad de lote disponible antes de pagar." }, 400);
       }

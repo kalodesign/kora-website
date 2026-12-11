@@ -28,7 +28,8 @@
     return node;
   };
   const detailUrl = id => "producto.html?id=" + encodeURIComponent(id);
-  const needsDetail = product => product.customization?.type
+  const forInquiry = product => Array.isArray(product.tags) && product.tags.includes("solo-consulta");
+  const needsDetail = product => forInquiry(product) || product.customization?.type
     || product.productType === "a_medida"
     || product.nameOptions?.length
     || product.availableColors?.length
@@ -51,10 +52,10 @@
 
   const featured = products
     .filter(product => typeof product?.id === "string" && product.id
-      && product.title && product.isActive !== false && Number(product.stock) > 0)
-    .sort((a, b) => (Number(b.soldCount) || 0) - (Number(a.soldCount) || 0))
+      && product.title && product.isActive !== false && (forInquiry(product) || Number(product.stock) > 0))
+    .sort((a, b) => Number(forInquiry(b)) - Number(forInquiry(a)) || (Number(b.soldCount) || 0) - (Number(a.soldCount) || 0))
     .slice(0, 10);
-  const hasSales = featured.some(product => Number(product.soldCount) > 0);
+  const hasSales = !featured.some(forInquiry) && featured.some(product => Number(product.soldCount) > 0);
 
   if (heading && hasSales) {
     heading.textContent = "Los más vendidos";
@@ -110,7 +111,7 @@
     const quickBuy = !needsDetail(product) && regularPrice > 0 && typeof window.KoraCart?.add === "function";
     const action = quickBuy
       ? element("button", "best-card-quick", "Añadir al carrito")
-      : element("a", "best-card-quick", needsDetail(product) ? "Ver opciones" : "Ver producto");
+      : element("a", "best-card-quick", forInquiry(product) ? "Consultar disponibilidad" : needsDetail(product) ? "Ver opciones" : "Ver producto");
     action.setAttribute("aria-label", action.textContent + ": " + product.title);
     if (quickBuy) {
       action.type = "button";
