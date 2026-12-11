@@ -23,7 +23,7 @@ export type StoreProduct = {
   availableColors: ProductColor[];
   soldCount: number;
   priceTiers?: Array<{quantity:number;price:number}>;
-  customization?: {type:string};
+  customization?: {type:string;lotQuantities?:number[]};
 };
 
 export type ProductColor = { name: string; hex: string; image?: string };
@@ -49,7 +49,7 @@ const mapProduct = (row: Record<string, unknown>): StoreProduct => ({
   material: String(row.material || ""),
   price: Number(row.price || 0),
   priceTiers: asArray<{quantity:number;price:number}>(row.price_tiers),
-  customization: row.customization as {type:string} || undefined,
+  customization: row.customization as StoreProduct["customization"] || undefined,
   compareAt: Number(row.compare_at || 0),
   stock: Number(row.stock || 0),
   isActive: Boolean(row.is_active),

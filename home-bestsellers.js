@@ -104,7 +104,7 @@
     title.href = href;
     const regularPrice = Number(product.price);
     const price = element("span", "best-card-price", Number.isFinite(regularPrice) && regularPrice > 0
-      ? money.format(regularPrice) : "Consultar precio");
+      ? money.format(regularPrice) + (product.customization?.lotQuantities ? " / unidad" : "") : "Consultar precio");
     info.append(title, price);
 
     const quickBuy = !needsDetail(product) && regularPrice > 0 && typeof window.KoraCart?.add === "function";

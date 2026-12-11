@@ -10,6 +10,7 @@ import {
 } from "../_shared/http.ts";
 import { emailLayout, escapeHtml, formatCop, sendKoraEmail } from "../_shared/email.ts";
 import { getCatalogProducts } from "../_shared/catalog.ts";
+import { validateFixedLot } from "../_shared/lot-quantity.ts";
 
 type CatalogProduct = {
   id: string;
@@ -17,7 +18,7 @@ type CatalogProduct = {
   price: number;
   stock?: number;
   priceTiers?: Array<{quantity:number;price:number}>;
-  customization?: {type:string};
+  customization?: {type:string;lotQuantities?:number[]};
 };
 
 const cleanText = (value: unknown, maxLength: number) => String(value || "").trim().slice(0, maxLength);
@@ -48,10 +49,17 @@ Deno.serve(async (request) => {
     }
 
     const products = await getCatalogProducts() as CatalogProduct[];
+    const byId = new Map(products.map(product => [product.id, product]));
+    for (const item of cartItems) {
+      const product = byId.get(item?.id);
+      if (product && !validateFixedLot(product.customization?.lotQuantities, item?.qty, product.stock)) {
+        return jsonResponse(request, { error: "Elige una cantidad de lote disponible antes de pagar." }, 400);
+      }
+    }
 
     const seen=new Set<string>();
     const items = (await Promise.all(cartItems.map(async (cartItem: { id?: string; qty?: number; customNames?: unknown; lotLogo?: {name:string;data:string} }) => {
-      const product = products.find((item) => item.id === cartItem.id);
+      const product = byId.get(cartItem.id ?? "");
       if (!product || Number(product.price) <= 0 || Number(product.stock ?? 0) <= 0) return null;
       const qty = Math.max(1, Math.min(Math.floor(Number(cartItem.qty || 1)), Number(product.stock)));
       if(seen.has(product.id)) throw new Error('Producto duplicado');

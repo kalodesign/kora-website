@@ -66,8 +66,21 @@
       plus.dataset.cartPageInc = String(item.id);
       plus.setAttribute("aria-label", "Añadir una unidad de " + (product.title || "producto"));
       plus.disabled = personalized || current >= max;
-      stepper.append(minus, node("strong", "", current), plus);
-      controls.append(stepper);
+      const lotSizes = window.KoraCart?.availableLotSizes?.(product);
+      if (lotSizes) {
+        const label = node("label", "", lotSizes.length ? "Lote " : "No hay lotes disponibles");
+        if (lotSizes.length) {
+          const select = node("select");
+          select.dataset.cartPageLot = String(item.id);
+          select.setAttribute("aria-label", "Cantidad del lote de " + (product.title || "producto"));
+          for (const qty of lotSizes) select.add(new Option(qty + " unidades", String(qty), false, qty === current));
+          label.append(select);
+        }
+        controls.append(label);
+      } else {
+        stepper.append(minus, node("strong", "", current), plus);
+        controls.append(stepper);
+      }
       const remove = node("button", "cart-page-remove", "Eliminar");
       remove.type = "button";
       remove.dataset.cartPageRemove = String(item.id);
@@ -78,6 +91,10 @@
       list.append(card);
     }
   };
+  list.addEventListener("change", event => {
+    const select = event.target.closest("select[data-cart-page-lot]");
+    if (select) window.KoraCart?.setQuantity(select.dataset.cartPageLot, select.value);
+  });
   list.addEventListener("click", event => {
     const button = event.target.closest("button[data-cart-page-dec], button[data-cart-page-inc], button[data-cart-page-remove]");
     if (!button || button.disabled || !window.KoraCart) return;
