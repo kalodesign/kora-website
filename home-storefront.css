@@ -66,19 +66,22 @@ body.home-reference .best-sellers-copy h2 {
   filter: none;
 }
 .best-card .best-card-media .best-card-secondary {
-  opacity: 1;
-  clip-path: inset(0 100% 0 0);
+  /* Una franja invisible conserva la carga diferida de la segunda foto. */
+  opacity: 0;
+  clip-path: inset(0 99% 0 0);
   filter: blur(4px);
   transform: none;
   pointer-events: none;
 }
 @media (hover: hover) {
   .best-card-media.has-secondary:hover .best-card-secondary {
+    opacity: 1;
     clip-path: inset(0);
     filter: none;
   }
 }
 .best-card-media.has-secondary .best-card-link:focus-visible .best-card-secondary {
+  opacity: 1;
   clip-path: inset(0);
   filter: none;
 }
