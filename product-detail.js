@@ -15,6 +15,20 @@
   let products=[], product=null, currentMode="suggestions";
   let pendingNames = [];
   let lotLogo = null;
+  const usesNames = item => item?.customization?.type === "names"
+    || (!item?.customization?.type && Array.isArray(item?.nameOptions) && item.nameOptions.length > 0);
+  const maxForProduct = item => Math.min(
+    Number(item.stock) || 0,
+    Number(item.maxQuantity) || Infinity,
+    usesNames(item) ? 12 : Infinity
+  );
+  const setupNameQuantities = () => {
+    if (!usesNames(product)) return;
+    const valid = (product.nameOptions || []).map(Number)
+      .filter(qty => Number.isInteger(qty) && qty >= 1 && qty <= 12);
+    const options = valid.length ? [...new Set(valid)].sort((a,b)=>a-b) : [1,12];
+    el.quantity.replaceChildren(...options.map(qty => new Option(String(qty), String(qty))));
+  };
   const setupLotLogo = () => {
     if(product.customization?.type !== 'logo') return;
     el.quantity.innerHTML = [1,12,20,100].map(qty=>`<option value="${qty}">${qty}</option>`).join('');
@@ -71,19 +85,25 @@
     const qty=Number(el.quantity.value||1), tiers=product.priceTiers||[];
     const tier=[...tiers].sort((a,b)=>b.quantity-a.quantity).find(t=>qty>=Number(t.quantity))||null;
     el.price.textContent=money.format(tier?.price??product.price??0);
-    const stock=Number(product.stock||0), maxQty=Number(product.maxQuantity||stock||99), label=stock<=0?"Agotado":stock<=5?`¡Últimas ${stock} unidades!`:stock<=15?`Solo ${stock} disponibles`:"Disponible";
+    const stock=Number(product.stock||0), maxQty=maxForProduct(product), label=stock<=0?"Agotado":stock<=5?`¡Últimas ${stock} unidades!`:stock<=15?`Solo ${stock} disponibles`:"Disponible";
     el.stock.textContent=label; el.stock.className="product-stock-status "+(stock<=0?"is-out":stock<=5?"is-low":"is-ready");
-    [...el.quantity.options].forEach(o=>{o.disabled=Number(o.value)>Math.min(stock,maxQty);});
-    if(Number(el.quantity.value)>Math.min(stock,maxQty)) el.quantity.value="1";
-    el.add.disabled=stock<=0||(product.customization?.type==='logo'&&!lotLogo); el.buy.disabled=el.add.disabled;
+    [...el.quantity.options].forEach(o=>{o.disabled=Number(o.value)>maxQty;});
+    const firstAvailable = [...el.quantity.options].find(option=>!option.disabled);
+    if (el.quantity.selectedOptions[0]?.disabled && firstAvailable) {
+      el.quantity.value = firstAvailable.value;
+      return updatePriceAndStock();
+    }
+    el.add.disabled=!firstAvailable||(product.customization?.type==='logo'&&!lotLogo); el.buy.disabled=el.add.disabled;
   };
   const addToCart=(goToCheckout,names=[])=>{
     const qty=Number(el.quantity.value||1);
-    if(!product||qty>Number(product.stock||0)) return;
+    if(!product || !Number.isInteger(qty) || qty < 1 || qty > maxForProduct(product)) return;
+    if(usesNames(product) && (names.length !== qty || names.some(name=>!name.trim()))) return;
     if(product.customization?.type==='logo'&&!lotLogo) return;
     const tiers=product.priceTiers||[];
     const tier=[...tiers].sort((a,b)=>Number(b.quantity)-Number(a.quantity)).find(t=>qty>=Number(t.quantity));
     const cartProduct={...product,price:Number(tier?.price??product.price??0)};
+    if (usesNames(product)) cartProduct.maxQuantity = maxForProduct(product);
     window.KoraCart?.add(product.id,qty,cartProduct,names,lotLogo);
     if(goToCheckout){location.href="carrito.html";return;}
     const original=el.add.textContent; el.add.textContent="Añadido al carrito";
@@ -103,7 +123,7 @@
     el.materials.textContent=product.material||"Materiales seleccionados y acabados cuidados para cada pieza.";
     if(el.breadcrumb){el.breadcrumb.textContent="Tienda"; el.breadcrumb.href="hazlotumismo.html";} el.breadcrumbTitle.textContent=product.title;
     el.specs.innerHTML=`<div><dt>Medida</dt><dd>${esc(product.size||"No aplica")}</dd></div><div><dt>Disponibilidad</dt><dd>${Number(product.stock||0)} unidades</dd></div><div><dt>Tipo</dt><dd>${esc(product.category||"Producto")}</dd></div>`;
-    setGallery(product.images); setupLotLogo(); updatePriceAndStock(); renderComponents(); remember(); renderRelated();
+    setGallery(product.images); setupNameQuantities(); setupLotLogo(); updatePriceAndStock(); renderComponents(); remember(); renderRelated();
   };
   const ensureNameModal=()=>{
     if(document.querySelector("#name-customization-modal")) return;
@@ -115,9 +135,9 @@
   };
   const openNameModal=(qty,goToCheckout)=>{ensureNameModal(); const modal=document.querySelector("#name-customization-modal"),fields=document.querySelector("#name-fields"); fields.innerHTML=Array.from({length:qty},(_,i)=>`<label><span>Nombre ${i+1}</span><input name="custom-name" type="text" maxlength="24" required placeholder="Ej. Sol"></label>`).join(""); modal.classList.add("is-open"); modal.setAttribute("aria-hidden","false"); modal.dataset.goCheckout=String(goToCheckout); fields.querySelector("input")?.focus();};
   el.quantity.addEventListener("change",updatePriceAndStock);
-  el.add.addEventListener("click",()=>{const qty=Number(el.quantity.value||1); if(product?.customization?.type==="names"){openNameModal(qty,false);}else addToCart(false);});
-  el.buy.addEventListener("click",()=>{const qty=Number(el.quantity.value||1); if(product?.customization?.type==="names"){openNameModal(qty,true);}else addToCart(true);});
+  el.add.addEventListener("click",()=>{const qty=Number(el.quantity.value||1); if(usesNames(product)){openNameModal(qty,false);}else addToCart(false);});
+  el.buy.addEventListener("click",()=>{const qty=Number(el.quantity.value||1); if(usesNames(product)){openNameModal(qty,true);}else addToCart(true);});
   el.thumbs.addEventListener("click",event=>{const button=event.target.closest("[data-gallery-index]");if(!button)return;const index=Number(button.dataset.galleryIndex);el.image.src=(product.images||[product.image])[index];el.thumbs.querySelectorAll(".product-gallery-thumb").forEach((b,i)=>b.classList.toggle("is-active",i===index));});
   document.querySelectorAll("[data-related-mode]").forEach(button=>button.addEventListener("click",()=>{currentMode=button.dataset.relatedMode;document.querySelectorAll("[data-related-mode]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));renderRelated();}));
-  readProducts().then(items=>{products=items;product=products.find(p=>p.id===idFromUrl())||products[0];if(!product){root.innerHTML='<section class="section-inner product-not-found"><h1>Pronto llegan nuevos productos</h1><a class="button button-primary" href="hazlotumismo.html">Ir a Tienda</a></section>';return;}render();});
+  readProducts().then(items=>{products=items;product=idFromUrl() ? products.find(p=>p.id===idFromUrl()) : products[0];if(!product){root.innerHTML='<section class="section-inner product-not-found"><h1>Pronto llegan nuevos productos</h1><a class="button button-primary" href="hazlotumismo.html">Ir a Tienda</a></section>';return;}render();});
 })();

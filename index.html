@@ -9,20 +9,15 @@
       name="description"
       content="Kora Studio transforma recuerdos, mascotas e ideas en llaveros y dijes personalizados."
     />
-    <link
-      rel="preload"
-      as="image"
-      href="assets/home-navidad-2026-mobile.jpg"
-      imagesrcset="assets/home-navidad-2026-mobile.jpg 940w, assets/home-navidad-2026-desktop.jpg 1672w"
-      imagesizes="100vw"
-      fetchpriority="high"
-    />
+    <link rel="preload" as="image" href="assets/home-navidad-2026-mobile.webp" media="(max-width: 767px)" fetchpriority="high" />
+    <link rel="preload" as="image" href="assets/home-navidad-2026-desktop.webp" media="(min-width: 768px)" fetchpriority="high" />
     <link rel="stylesheet" href="assets/css/tokens.css?v=20261111-category-labels">
   <link rel="stylesheet" href="assets/css/components.css?v=20261111-nav-xmas">
   <link rel="stylesheet" href="styles.css?v=buttons-pink-v2" />
     <link rel="stylesheet" href="home-editorial.css" />
     <link rel="stylesheet" href="visual-kora.css?v=20261111-category-labels" />
     <link rel="stylesheet" href="navbar-shared.css?v=20261118-categorias" />
+    <link rel="stylesheet" href="home-storefront.css?v=20261211" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
   <body class="ds-root home-reference">
@@ -34,7 +29,7 @@
           <img src="assets/icon-06.svg" alt="Kora" />
         </a>
 
-        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu">
+        <button class="nav-toggle" type="button" aria-label="Menú principal" aria-expanded="false" aria-controls="nav-menu">
           <span></span>
           <span></span>
           <span></span>
@@ -72,13 +67,13 @@
           <div class="wavy-border" aria-hidden="true"></div>
           <picture>
             <source
-              srcset="assets/home-navidad-2026-mobile.jpg 940w, assets/home-navidad-2026-desktop.jpg 1672w"
-              sizes="100vw"
-              type="image/jpeg"
+              media="(max-width: 767px)"
+              srcset="assets/home-navidad-2026-mobile.webp"
+              type="image/webp"
             />
             <img
               class="section-photo"
-              src="assets/home-navidad-2026-desktop.jpg"
+              src="assets/home-navidad-2026-desktop.webp"
               alt="Colección navideña de charms y llaveros personalizados de Kora"
               width="1672"
               height="941"
@@ -87,6 +82,24 @@
             />
           </picture>
         </a>
+      </section>
+
+      <section class="product-section best-sellers" id="productos-destacados" aria-labelledby="best-sellers-title">
+        <div class="section-inner">
+          <div class="best-sellers-header">
+            <div class="best-sellers-copy">
+              <p class="home-eyebrow">De nuestro taller a tus manos</p>
+              <h2 id="best-sellers-title">Destacados de Kora</h2>
+            </div>
+            <div class="best-sellers-arrows" aria-label="Controles del carrusel" hidden>
+              <button class="best-sellers-arrow" type="button" data-carousel-prev aria-label="Ver productos anteriores" aria-controls="best-sellers-track">←</button>
+              <button class="best-sellers-arrow" type="button" data-carousel-next aria-label="Ver más productos" aria-controls="best-sellers-track">→</button>
+            </div>
+          </div>
+          <p class="best-sellers-status" id="best-sellers-status" role="status">Cargando destacados…</p>
+          <div class="best-sellers-track" id="best-sellers-track" role="region" aria-roledescription="carrusel" aria-label="Destacados de Kora" tabindex="0"></div>
+          <div class="best-sellers-footer"><a class="ds-btn ds-btn--primary" href="hazlotumismo.html">Ver toda la tienda</a></div>
+        </div>
       </section>
 
       <section class="benefits dark-section" aria-labelledby="benefits-title">
@@ -116,24 +129,11 @@
             <p class="diy-feature-eyebrow">TU PIEZA, TUS REGLAS</p>
             <h2 id="diy-feature-title">HAZLO A TU MANERA</h2>
             <p>Elige tus dijes favoritos, combina colores y crea un llavero que cuente tu historia.</p>
-            <a class="ds-btn ds-btn--primary diy-feature-button" href="hazlotumismo.html">ARMA TU LLAVERO AQUÍ</a>
+            <a class="ds-btn ds-btn--primary diy-feature-button" href="hazlotumismo.html?categoria=Personalizados">Explora los personalizados</a>
           </div>
         </div>
         <div class="diy-feature-media">
-          <img src="assets/image-05.png" alt="Llavero personalizado con dijes de colores en un bolso" loading="lazy" />
-        </div>
-      </section>
-
-      <section class="product-section best-sellers" id="productos-destacados" aria-labelledby="best-sellers-title">
-        <div class="section-inner">
-          <div class="best-sellers-header">
-            <h2 id="best-sellers-title">LOS MÁS VENDIDOS</h2>
-            <div class="best-sellers-arrows" aria-label="Controles del carrusel">
-              <button class="best-sellers-arrow" type="button" data-carousel-prev aria-label="Ver productos anteriores">←</button>
-              <button class="best-sellers-arrow" type="button" data-carousel-next aria-label="Ver más productos">→</button>
-            </div>
-          </div>
-          <div class="best-sellers-track" id="best-sellers-track" role="region" aria-roledescription="carrusel" aria-label="Los más vendidos" tabindex="0"></div>
+          <img src="assets/home-personalizacion.webp" alt="Llavero personalizado con dijes de colores en un bolso" width="1086" height="1448" loading="lazy" />
         </div>
       </section>
 
@@ -218,7 +218,7 @@
     <script src="site-banners.js?v=20261110-1" defer></script>
     <script src="products.js"></script>
     <script src="script.js?v=20261207-security"></script>
-    <script src="home-bestsellers.js?v=20261207-security"></script>
+    <script src="home-bestsellers.js?v=20261211-catalogo"></script>
     <script src="site-home-categories.js?v=admin-refresh-1" defer></script>
     <script src="home-instagram.js?v=20261107-1" defer></script>
   </body>
