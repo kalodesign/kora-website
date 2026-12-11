@@ -65,7 +65,8 @@
       const price = element("div", "product-price");
       price.append(element("strong", "", money.format(Number(product.price) || 0)));
       link.append(heading, price);
-      const cta = element("a", "product-add-button", "Ver producto");
+      const cta = element("a", "product-add-button", product.tags?.includes("solo-consulta") ? "Consultar disponibilidad" : "Ver producto");
+      if (product.tags?.includes("solo-consulta")) cta.dataset.inquiry = "";
       cta.href = href;
       info.append(link, cta);
       card.append(media, info);

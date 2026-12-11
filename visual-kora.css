@@ -1043,6 +1043,24 @@ body.shop-page .shop-grid .product-price span {
 body.shop-page .shop-grid .product-add-button {
   display: none;
 }
+body.shop-page .shop-grid .product-add-button[data-inquiry] {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  justify-self: start;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 36px;
+  height: auto;
+  padding: 6px 9px;
+  margin: 0;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+  font-size: 11px;
+}
+body.shop-page .shop-grid .product-add-button[data-inquiry] img {
+  display: none;
+}
 body.shop-page .product-badge {
   position: absolute;
   z-index: 1;

@@ -195,14 +195,40 @@ const getProduct = (id) => {
   return {...product,price:tier?.price??product.price};
 };
 
+// Si el producto define lotes, ninguna cantidad intermedia debe llegar al carrito.
+const isInquiryOnly = product => Array.isArray(product?.tags) && product.tags.includes("solo-consulta");
+const fixedLotSizes = (product) => {
+  const options = product?.customization?.lotQuantities;
+  return Array.isArray(options)
+    ? [...new Set(options.filter(value => Number.isSafeInteger(value) && value > 0))].sort((a, b) => a - b)
+    : null;
+};
+const availableLotSizes = (product) => {
+  const sizes = fixedLotSizes(product);
+  const limit = Math.min(Number(product?.maxQuantity ?? Infinity), Number(product?.stock ?? Infinity));
+  return sizes?.filter(qty => qty <= limit) ?? null;
+};
+
 const addToCart = (productId, qty = 1, fallbackProduct = null, customNames = [], lotLogo = null) => {
   const product = getProduct(productId) || fallbackProduct;
   if (!product) return;
+  if (isInquiryOnly(product)) return false;
   if(product.customization?.type==='logo'&&!lotLogo){location.href='producto.html?id='+encodeURIComponent(productId);return;}
-  const nextQty = Math.max(1, Number(qty) || 1);
+  const lotSizes = availableLotSizes(product);
+  const nextQty = lotSizes ? Number(qty) : Math.max(1, Number(qty) || 1);
+  if (lotSizes && !lotSizes.includes(nextQty)) {
+    if (!fallbackProduct) location.href = 'producto.html?id=' + encodeURIComponent(productId);
+    return false;
+  }
   const existing = store.cart.find((item) => item.id === productId);
   if (existing) {
     if(lotLogo && existing.lotLogo?.data !== lotLogo.data){alert('Este lote ya tiene un logo. Elimínalo del carrito para cambiarlo.');return;}
+    if (lotSizes) {
+      existing.qty = nextQty;
+      saveCart();
+      renderCart();
+      return true;
+    }
     const max = Number(product.maxQuantity || product.stock || Infinity);
     const addedQty = Math.min(nextQty, Math.max(0, max - Number(existing.qty)));
     if (!addedQty) return;
@@ -227,12 +253,14 @@ const addToCart = (productId, qty = 1, fallbackProduct = null, customNames = [],
         priceTiers: product.priceTiers || [],
         compareAt: product.compareAt,
         maxQuantity: product.maxQuantity || null,
+        stock: product.stock,
         customization: product.customization || null
       }
     });
   }
   saveCart();
   renderCart();
+  return true;
 };
 
 const removeFromCart = (productId) => {
@@ -246,7 +274,9 @@ const updateCartItem = (productId, qty) => {
   if (!item) return;
   if (item.customNames?.length && Number(qty) !== Number(item.qty)) return;
   const product = getProduct(productId);
-  item.qty = Math.max(1, Math.min(Number(qty), Number(product?.maxQuantity || product?.stock || Infinity)));
+  const sizes = availableLotSizes(product);
+  if (sizes && !sizes.includes(Number(qty))) return;
+  item.qty = sizes ? Number(qty) : Math.max(1, Math.min(Number(qty), Number(product?.maxQuantity || product?.stock || Infinity)));
   saveCart();
   renderCart();
 };
@@ -300,7 +330,9 @@ const renderProducts = () => {
       const variant = product.category === "A medida" ? "A medida" : product.size || product.category || "";
       const discountPercent = Number(product.compareAt) > Number(product.price)
         ? Math.round((1 - Number(product.price) / Number(product.compareAt)) * 100) : 0;
-      const soldOut = Number(product.stock) <= 0;
+      const inquiry = isInquiryOnly(product);
+      const lotSizes = availableLotSizes(product);
+      const soldOut = !inquiry && (lotSizes ? lotSizes.length === 0 : Number(product.stock) <= 0);
       const gallery = [...new Set((Array.isArray(product.images) ? product.images : []).filter(Boolean))];
       const hoverImage = gallery.find((image) => image !== product.image) || "";
       return `
@@ -318,13 +350,13 @@ const renderProducts = () => {
                 <span>${escapeCart(variant)}</span>
               </div>
               <div class="product-price">
-                <strong>${formatMoney(product.price)}</strong>
+                <strong>${formatMoney(product.price)}${lotSizes ? " / unidad" : ""}</strong>
                 ${compare}
               </div>
             </a>
-            <button class="product-add-button" type="button" data-add="${escapeCart(product.id)}">
+            <button class="product-add-button" type="button" data-add="${escapeCart(product.id)}" ${inquiry ? "data-inquiry" : ""}>
               <img src="assets/llaveros-cart.svg" alt="" />
-              <span>Agregar al carrito</span>
+              <span>${inquiry ? "Consultar disponibilidad" : lotSizes ? "Ver lotes" : "Agregar al carrito"}</span>
             </button>
           </div>
         </article>
@@ -414,6 +446,9 @@ window.KoraCart = {
   open: openCart,
   remove: removeFromCart,
   setQuantity: updateCartItem,
+  fixedLotSizes,
+  availableLotSizes,
+  isInquiryOnly,
   snapshot: () => store.cart.map((item) => ({ ...item, product: getProduct(item.id) || item.product }))
 };
 
@@ -433,6 +468,7 @@ const renderCart = () => {
       const src = String(product.image || "");
       const image = src.startsWith("assets/") || src.startsWith("https://") ? src : "assets/icon-06.svg";
       const customized = Boolean(item.customNames?.length);
+      const lotSizes = availableLotSizes(product);
       const max = Number(product.maxQuantity || product.stock || Infinity);
       return `
         <article class="cart-item">
@@ -445,9 +481,12 @@ const renderCart = () => {
             ${customized ? `<p class="cart-item-customization">Nombres: ${escapeCart(item.customNames.join(", "))}</p>` : ""}
             ${item.lotLogo ? `<p>Logo del lote: ${escapeCart(item.lotLogo.name)}</p>` : ''}
             <div class="cart-item-controls">
+              ${lotSizes ? (lotSizes.length
+                ? `<label>Lote <select data-cart-lot="${id}">${lotSizes.map(qty => `<option value="${qty}" ${qty === Number(item.qty) ? "selected" : ""}>${qty} unidades</option>`).join("")}</select></label>`
+                : '<span>No hay lotes disponibles</span>') : `
               <button type="button" data-cart-dec="${id}" aria-label="Restar una unidad de ${escapeCart(product.title)}" ${customized || item.qty <= 1 ? "disabled" : ""}>−</button>
               <strong>${Number(item.qty) || 1}</strong>
-              <button type="button" data-cart-inc="${id}" aria-label="Añadir una unidad de ${escapeCart(product.title)}" ${customized || item.qty >= max ? "disabled" : ""}>+</button>
+              <button type="button" data-cart-inc="${id}" aria-label="Añadir una unidad de ${escapeCart(product.title)}" ${customized || item.qty >= max ? "disabled" : ""}>+</button>`}
               <button class="cart-remove" type="button" data-cart-remove="${id}">Eliminar</button>
             </div>
           </div>
@@ -536,7 +575,9 @@ selectors.sort?.addEventListener("change", renderProducts);
 selectors.productGrid?.addEventListener("click", (event) => {
   const addButton = event.target.closest("[data-add]");
   if (addButton) {
-    addToCart(addButton.dataset.add);
+    const product = getProduct(addButton.dataset.add);
+    if (isInquiryOnly(product) || fixedLotSizes(product)) location.href = "producto.html?id=" + encodeURIComponent(product.id);
+    else addToCart(addButton.dataset.add);
     return;
   }
 
@@ -641,6 +682,11 @@ selectors.checkoutForm?.addEventListener("submit", async (event) => {
 
 document.querySelectorAll("[data-close-cart]").forEach((button) => {
   button.addEventListener("click", closeCart);
+});
+
+selectors.cartItems?.addEventListener("change", event => {
+  const select = event.target.closest("select[data-cart-lot]");
+  if (select) updateCartItem(select.dataset.cartLot, select.value);
 });
 
 selectors.cartItems?.addEventListener("click", (event) => {

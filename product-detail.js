@@ -15,6 +15,24 @@
   let products=[], product=null, currentMode="suggestions";
   let pendingNames = [];
   let lotLogo = null;
+  let inquiryLink = null;
+  const isInquiry = item => Array.isArray(item?.tags) && item.tags.includes("solo-consulta");
+  const setupInquiry = () => {
+    if (!isInquiry(product)) return false;
+    el.add.disabled = el.buy.disabled = true;
+    el.add.hidden = el.buy.hidden = true;
+    inquiryLink = document.createElement("a");
+    inquiryLink.className = "ds-btn ds-btn--primary ds-btn--block";
+    inquiryLink.textContent = "Consultar disponibilidad";
+    inquiryLink.target = "_blank";
+    inquiryLink.rel = "noopener noreferrer";
+    el.add.before(inquiryLink);
+    if (!window.KoraCart?.fixedLotSizes(product)) {
+      el.quantity.value = "1";
+      el.quantity.closest("label").hidden = true;
+    }
+    return true;
+  };
   const usesNames = item => item?.customization?.type === "names"
     || (!item?.customization?.type && Array.isArray(item?.nameOptions) && item.nameOptions.length > 0);
   const maxForProduct = item => Math.min(
@@ -29,9 +47,14 @@
     const options = valid.length ? [...new Set(valid)].sort((a,b)=>a-b) : [1,12];
     el.quantity.replaceChildren(...options.map(qty => new Option(String(qty), String(qty))));
   };
+  const setupLotQuantities = () => {
+    const sizes = window.KoraCart?.fixedLotSizes(product);
+    if (!sizes && product.customization?.type !== 'logo') return;
+    el.quantity.replaceChildren(...(sizes ?? [1,12,20,100])
+      .map(qty => new Option(sizes ? `${qty} unidades` : String(qty), String(qty))));
+  };
   const setupLotLogo = () => {
     if(product.customization?.type !== 'logo') return;
-    el.quantity.innerHTML = [1,12,20,100].map(qty=>`<option value="${qty}">${qty}</option>`).join('');
     const section=document.createElement('section');
     section.innerHTML='<h3>Personaliza tu lote</h3><p>Un solo logo para todas las unidades del lote. PNG, JPG o WebP, máximo 500 KB.</p><label>Sube tu logo <input type="file" accept="image/png,image/jpeg,image/webp" required></label><p role="status" aria-live="polite"></p>';
     el.add.before(section);
@@ -42,7 +65,7 @@
       if(!file) return;
       if(file.size>500*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){status.textContent='Selecciona una imagen PNG, JPG o WebP de máximo 500 KB.';return;}
       const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});
-      lotLogo={name:file.name,data};status.textContent='Logo seleccionado: '+file.name;el.add.disabled=el.buy.disabled=false;
+      lotLogo={name:file.name,data};status.textContent='Logo seleccionado: '+file.name;updatePriceAndStock();
     });
   };
   const idFromUrl=()=>new URLSearchParams(location.search).get("id");
@@ -66,7 +89,7 @@
     try { const r=await fetch("data/demo-products.json",{cache:"no-store"}); if(r.ok) return mergeConfiguredProduct(await r.json()); } catch {}
     return window.KORA_PRODUCTS||[];
   };
-  const productCard=(item)=>{const hoverImage=(item.images||[]).find(src=>src&&src!==item.image)||"";return `<article class="product-card"><a class="product-media" href="producto.html?id=${encodeURIComponent(item.id)}"><img class="product-image-main" src="${esc(item.image)}" alt="${esc(item.title)}" loading="lazy">${hoverImage?`<img class="product-image-hover" src="${esc(hoverImage)}" alt="" aria-hidden="true" loading="lazy">`:""}</a><div class="product-info"><h3>${esc(item.title)}</h3><div class="product-price"><strong>${money.format(item.price||0)}</strong></div><a class="product-card-cta" href="producto.html?id=${encodeURIComponent(item.id)}">Ver producto</a></div></article>`;};
+  const productCard=(item)=>{const hoverImage=(item.images||[]).find(src=>src&&src!==item.image)||"";return `<article class="product-card"><a class="product-media" href="producto.html?id=${encodeURIComponent(item.id)}"><img class="product-image-main" src="${esc(item.image)}" alt="${esc(item.title)}" loading="lazy">${hoverImage?`<img class="product-image-hover" src="${esc(hoverImage)}" alt="" aria-hidden="true" loading="lazy">`:""}</a><div class="product-info"><h3>${esc(item.title)}</h3><div class="product-price"><strong>${money.format(item.price||0)}${window.KoraCart?.fixedLotSizes(item) ? " / unidad" : ""}</strong></div><a class="product-card-cta" href="producto.html?id=${encodeURIComponent(item.id)}">Ver producto</a></div></article>`;};
   const recentIds=()=>{try{return JSON.parse(localStorage.getItem("kora_recent_products")||"[]")}catch{return[]}};
   const remember=()=>{const list=[product.id,...recentIds().filter(id=>id!==product.id)].slice(0,8);localStorage.setItem("kora_recent_products",JSON.stringify(list));};
   const renderRelated=()=>{
@@ -84,7 +107,20 @@
   const updatePriceAndStock=()=>{
     const qty=Number(el.quantity.value||1), tiers=product.priceTiers||[];
     const tier=[...tiers].sort((a,b)=>b.quantity-a.quantity).find(t=>qty>=Number(t.quantity))||null;
-    el.price.textContent=money.format(tier?.price??product.price??0);
+    const sizes = window.KoraCart?.fixedLotSizes(product);
+    const unitPrice = Number(tier?.price??product.price??0);
+    const hasLots = !sizes || isInquiry(product) || sizes.some(size => size <= maxForProduct(product));
+    el.price.textContent = sizes
+      ? (hasLots ? `${money.format(unitPrice * qty)} (${money.format(unitPrice)} / unidad)` : "Sin lotes disponibles")
+      : money.format(unitPrice);
+    if (inquiryLink) {
+      const message = "Hola, Kora. Quisiera consultar disponibilidad y plazo de " + product.title
+        + (sizes ? " (" + qty + " unidades)." : ".");
+      inquiryLink.href = "https://wa.me/573137151054?text=" + encodeURIComponent(message);
+      el.stock.textContent = "Consulta disponibilidad y plazo antes de comprar";
+      el.stock.className = "product-stock-status";
+      return;
+    }
     const stock=Number(product.stock||0), maxQty=maxForProduct(product), label=stock<=0?"Agotado":stock<=5?`¡Últimas ${stock} unidades!`:stock<=15?`Solo ${stock} disponibles`:"Disponible";
     el.stock.textContent=label; el.stock.className="product-stock-status "+(stock<=0?"is-out":stock<=5?"is-low":"is-ready");
     [...el.quantity.options].forEach(o=>{o.disabled=Number(o.value)>maxQty;});
@@ -97,14 +133,17 @@
   };
   const addToCart=(goToCheckout,names=[])=>{
     const qty=Number(el.quantity.value||1);
-    if(!product || !Number.isInteger(qty) || qty < 1 || qty > maxForProduct(product)) return;
+    if(!product || isInquiry(product) || !Number.isInteger(qty) || qty < 1 || qty > maxForProduct(product)) return;
+    const sizes = window.KoraCart?.fixedLotSizes(product);
+    if (sizes && !sizes.includes(qty)) return;
     if(usesNames(product) && (names.length !== qty || names.some(name=>!name.trim()))) return;
     if(product.customization?.type==='logo'&&!lotLogo) return;
     const tiers=product.priceTiers||[];
     const tier=[...tiers].sort((a,b)=>Number(b.quantity)-Number(a.quantity)).find(t=>qty>=Number(t.quantity));
     const cartProduct={...product,price:Number(tier?.price??product.price??0)};
     if (usesNames(product)) cartProduct.maxQuantity = maxForProduct(product);
-    window.KoraCart?.add(product.id,qty,cartProduct,names,lotLogo);
+    const added = window.KoraCart?.add(product.id,qty,cartProduct,names,lotLogo);
+    if (added === false) return;
     if(goToCheckout){location.href="carrito.html";return;}
     const original=el.add.textContent; el.add.textContent="Añadido al carrito";
     setTimeout(()=>el.add.textContent=original,1200);
@@ -122,8 +161,8 @@
     el.description.textContent=product.description||"Una pieza creada para acompañarte.";
     el.materials.textContent=product.material||"Materiales seleccionados y acabados cuidados para cada pieza.";
     if(el.breadcrumb){el.breadcrumb.textContent="Tienda"; el.breadcrumb.href="hazlotumismo.html";} el.breadcrumbTitle.textContent=product.title;
-    el.specs.innerHTML=`<div><dt>Medida</dt><dd>${esc(product.size||"No aplica")}</dd></div><div><dt>Disponibilidad</dt><dd>${Number(product.stock||0)} unidades</dd></div><div><dt>Tipo</dt><dd>${esc(product.category||"Producto")}</dd></div>`;
-    setGallery(product.images); setupNameQuantities(); setupLotLogo(); updatePriceAndStock(); renderComponents(); remember(); renderRelated();
+    el.specs.innerHTML=`<div><dt>Medida</dt><dd>${esc(product.size||"No aplica")}</dd></div><div><dt>Disponibilidad</dt><dd>${isInquiry(product) ? "Por confirmar" : `${Number(product.stock||0)} unidades`}</dd></div><div><dt>Tipo</dt><dd>${esc(product.category||"Producto")}</dd></div>`;
+    setGallery(product.images); setupNameQuantities(); setupLotQuantities(); if (!setupInquiry()) setupLotLogo(); updatePriceAndStock(); renderComponents(); remember(); renderRelated();
   };
   const ensureNameModal=()=>{
     if(document.querySelector("#name-customization-modal")) return;
