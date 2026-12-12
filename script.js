@@ -337,8 +337,9 @@ const renderProducts = () => {
   store.filteredProducts = getFilteredProducts();
   selectors.visibleCount.textContent = String(store.filteredProducts.length);
   selectors.empty.hidden = store.filteredProducts.length > 0;
+  const media = document.body.classList.contains("shop-page") ? window.KoraShopMedia : null;
   selectors.productGrid.innerHTML = store.filteredProducts
-    .map((product) => {
+    .map((product, index) => {
       const compare = product.compareAt ? `<span>${formatMoney(product.compareAt)}</span>` : "";
       const variant = product.category === "A medida" ? "A medida" : product.size || product.category || "";
       const discountPercent = Number(product.compareAt) > Number(product.price)
@@ -349,11 +350,17 @@ const renderProducts = () => {
       const delivery = soldOut ? "" : deliveryLabel(product);
       const gallery = [...new Set((Array.isArray(product.images) ? product.images : []).filter(Boolean))];
       const hoverImage = gallery.find((image) => image !== product.image) || "";
+      const original = safeCatalogImage(product.image);
+      const photo = media?.primary(original, index);
+      const responsive = photo?.srcset
+        ? `srcset="${escapeCart(photo.srcset)}" sizes="${escapeCart(photo.sizes)}" data-shop-original="${escapeCart(original)}"` : "";
+      const loading = photo
+        ? `loading="${photo.loading}" fetchpriority="${photo.fetchPriority}" decoding="async"` : "";
       return `
         <article class="product-card${soldOut ? " is-sold-out" : ""}">
-          <a class="product-media" href="producto.html?id=${encodeURIComponent(product.id)}" aria-label="Ver producto ${escapeCart(product.title)}">
-            <img class="product-image-main" src="${escapeCart(safeCatalogImage(product.image))}" alt="${escapeCart(product.title)}" />
-            ${hoverImage ? `<img class="product-image-hover" src="${escapeCart(safeCatalogImage(hoverImage))}" alt="" aria-hidden="true" loading="lazy" />` : ""}
+          <a class="product-media" href="producto.html?id=${encodeURIComponent(product.id)}" aria-label="Ver producto ${escapeCart(product.title)}" ${media && hoverImage ? `data-shop-alternate="${escapeCart(safeCatalogImage(hoverImage))}"` : ""}>
+            <img class="product-image-main" src="${escapeCart(photo?.src ?? original)}" alt="${escapeCart(product.title)}" ${responsive} ${loading} />
+            ${hoverImage && !media ? `<img class="product-image-hover" src="${escapeCart(safeCatalogImage(hoverImage))}" alt="" aria-hidden="true" loading="lazy" />` : ""}
             ${soldOut ? '<span class="product-badge product-badge-sold-out">Agotado</span>' : ""}
             ${discountPercent ? `<span class="product-badge product-badge-discount">Ahorre ${discountPercent}%</span>` : ""}
           </a>
@@ -541,11 +548,15 @@ const loadProducts = async () => {
   const catalogUrl = window.koraEndpoint?.("catalog", "");
   if (catalogUrl) {
     try {
-      const response = await fetch(catalogUrl, { cache: "no-store" });
-      if (!response.ok) throw new Error("No se pudo consultar el catálogo");
-      const payload = await response.json();
-      if (!Array.isArray(payload.products)) throw new Error("Respuesta de catálogo no válida");
-      store.products = payload.products;
+      if (window.loadKoraShopCatalog) {
+        store.products = await window.loadKoraShopCatalog();
+      } else {
+        const response = await fetch(catalogUrl, { cache: "no-store" });
+        if (!response.ok) throw new Error("No se pudo consultar el catálogo");
+        const payload = await response.json();
+        if (!Array.isArray(payload.products)) throw new Error("Respuesta de catálogo no válida");
+        store.products = payload.products;
+      }
       loadedFromCatalog = true;
     } catch {}
   }

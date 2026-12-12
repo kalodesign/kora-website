@@ -9,6 +9,39 @@
       name="description"
       content="Compra dijes, bases y piezas para armar accesorios personalizados Kora."
     />
+    <link rel="preconnect" href="https://hapveghsbqnhkeuraxow.supabase.co" crossorigin>
+    <script src="config.js"></script>
+    <script>
+      (() => {
+        const endpoint = window.koraEndpoint?.("catalog", "");
+        if (!endpoint) return;
+        let request;
+        window.loadKoraShopCatalog = () => {
+          if (!request) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 8000);
+            request = fetch(endpoint, {cache: "no-store", signal: controller.signal})
+              .then(response => {
+                if (!response.ok) throw new Error("El catálogo no respondió.");
+                return response.json();
+              })
+              .then(payload => {
+                if (!Array.isArray(payload.products)) throw new Error("Respuesta de catálogo no válida");
+                return payload.products;
+              })
+              .catch(error => { request = null; throw error; })
+              .finally(() => clearTimeout(timer));
+          }
+          return request;
+        };
+        // Start fetching before the other scripts can render; rescue shares this response.
+        window.loadKoraShopCatalog().catch(() => {});
+      })();
+    </script>
+    <script defer src="shop-media.js?v=20261212-fotos"></script>
+    <script defer src="products.js"></script>
+    <script defer src="script.js?v=20261212-fotos"></script>
+    <script defer src="shop-catalog-rescue.js?v=20261212-fotos"></script>
     <link rel="stylesheet" href="assets/css/tokens.css?v=20261111-sidecart">
   <link rel="stylesheet" href="assets/css/components.css?v=20261111-nav-xmas">
   <link rel="stylesheet" href="styles.css?v=store-grid-v2" />
@@ -147,9 +180,5 @@
       </div>
     </footer>
 
-    <script src="config.js"></script>
-    <script src="products.js"></script>
-    <script src="script.js?v=20261211-entrega"></script>
-    <script src="shop-catalog-rescue.js?v=20261211-entrega"></script>
   </body>
 </html>

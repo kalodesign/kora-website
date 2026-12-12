@@ -31,22 +31,37 @@
     if (sort?.value === "price-desc") items.sort((a, b) => Number(b.price) - Number(a.price));
     if (sort?.value === "name") items.sort((a, b) => String(a.title).localeCompare(String(b.title), "es"));
     grid.replaceChildren();
-    for (const product of items) {
+    const helpers = window.KoraShopMedia;
+    for (const [index, product] of items.entries()) {
       const card = element("article", "product-card");
       const href = "producto.html?id=" + encodeURIComponent(String(product.id));
       const media = element("a", "product-media");
       media.href = href;
       media.setAttribute("aria-label", "Ver producto " + product.title);
       const picture = element("img", "product-image-main");
-      picture.src = safeImage(product.image);
+      const original = safeImage(product.image);
+      const thumb = helpers?.primary(original, index);
       picture.alt = String(product.title || "Producto Kora");
-      picture.loading = "lazy";
+      picture.loading = thumb?.loading || "lazy";
+      picture.decoding = "async";
+      if (thumb) picture.fetchPriority = thumb.fetchPriority;
+      if (thumb?.srcset) { picture.sizes = thumb.sizes; picture.srcset = thumb.srcset; }
+      picture.src = thumb?.src ?? original;
       picture.width = 420;
       picture.height = 420;
-      picture.onerror = () => { picture.onerror = null; picture.src = "assets/icon-06.svg"; };
+      picture.onerror = () => {
+        if (picture.getAttribute("src") !== original && picture.getAttribute("src") !== "assets/icon-06.svg") {
+          picture.removeAttribute("srcset");
+          picture.removeAttribute("sizes");
+          picture.src = original;
+        } else if (picture.getAttribute("src") !== "assets/icon-06.svg") {
+          picture.src = "assets/icon-06.svg";
+        }
+      };
       media.append(picture);
       const alternate = (Array.isArray(product.images) ? product.images : []).find(url => url && url !== product.image);
-      if (alternate) {
+      if (alternate && helpers) media.dataset.shopAlternate = safeImage(alternate);
+      else if (alternate) {
         const hover = element("img", "product-image-hover");
         hover.src = safeImage(alternate);
         hover.alt = "";
@@ -88,12 +103,16 @@
     try {
       const url = window.koraEndpoint?.("catalog", "");
       if (!url) throw new Error("El catálogo todavía no está configurado.");
-      const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) throw new Error("El catálogo no respondió (" + response.status + ").");
-      const data = await response.json();
-      if (!Array.isArray(data.products)) throw new Error("El catálogo devolvió datos incompletos.");
+      const read = async () => {
+        const response = await fetch(url, {cache: "no-store"});
+        if (!response.ok) throw new Error("El catálogo no respondió (" + response.status + ").");
+        const data = await response.json();
+        if (!Array.isArray(data.products)) throw new Error("El catálogo devolvió datos incompletos.");
+        return data.products;
+      };
+      const products = await (window.loadKoraShopCatalog?.() ?? read());
       if (hasCards()) { status.hidden = true; return; }
-      fallbackProducts = data.products;
+      fallbackProducts = products;
       render();
     } catch (error) {
       if (hasCards()) { status.hidden = true; return; }
